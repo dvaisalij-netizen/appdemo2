@@ -20,7 +20,7 @@ STANDING RULES - apply to every step below:
       Commit these files?  Suggested: feat(ui): add dashboard screen
   Then wait for my reply. "yes" accepts the suggestion; any other text replaces it; "no" skips
   this checkpoint. Never stage, commit or push without my reply.
-- Every commit goes through the commit agent (skill commit-progression-changelog-builder):
+- Every commit goes through the `commit` skill at `.github/skills/commit/SKILL.md`:
   primary commit with my message, then a separate docs(changelog): record progression for <hash>
   commit, then push to origin. That is 2 commits per checkpoint; do not skip the changelog commit.
 - SCREENSHOT (Chrome): the app runs as `flutter run -d chrome --web-port=8080`. Keep Chrome
@@ -47,12 +47,15 @@ STEP 1 - Audit the template and take a baseline commit
   2. Check tools: flutter --version, git --version, python --version, adb devices,
      and whether OpenCode is configured. Report a PASS / MISSING table.
   3. Check the agent wiring exists:
-       setup/.agents/skills/commit-progression-changelog-builder/SKILL.md
+       .github/skills/commit/SKILL.md   .github/prompts/commit.prompt.md
+       setup/.agents/skills/commit-progression-changelog-builder/scripts/update_changelog.py
        setup/AGENTS.md   setup/COMMIT_COMMAND.md   opencode.json
        setup/keylogger/Windows/logs/.gitkeep
-  4. Check git: branch, remote origin, staged files, uncommitted changes.
-  5. If anything is missing or uncommitted, report it. Then ask: "Commit these files?"
-  Do not change any file in this step. Audit and report only.
+  4. Check git: branch, origin remote (redact embedded credentials), staged files,
+     unstaged modifications and untracked files.
+  5. Display the complete audit report, then ask: "Commit these files?"
+     Never print file contents, credentials, keylogger contents or device serials.
+  Do not change any file, the index or remote in this step. Audit and report only.
 
 STEP 2 - Implementation plan (show it before writing any code)
   1. Write IMPLEMENTATION_PLAN.md at the repo root containing:
@@ -118,7 +121,8 @@ FINAL REPORT - list for me:
 | Folder | Purpose |
 |---|---|
 | `Source-Code/` | The Flutter application. All `flutter` commands run from here. |
-| `setup/` | Project scaffolding: the commit agent (`.agents/`), `AGENTS.md`, `COMMIT_COMMAND.md`, the keylogger. |
+| `.github/` | The single active Copilot `commit` skill and its `/commit` prompt bridge. |
+| `setup/` | Project scaffolding: `AGENTS.md`, `COMMIT_COMMAND.md`, the changelog helper and keylogger. |
 | `apk/` | Release `.apk` / `.aab` copied here at the end. Generated, never hand-edited. |
 | `assets/` | Screenshots in `assets/screenshots/` — the 5–6 development images live here. |
 
@@ -131,8 +135,8 @@ flutter run                                # on a connected Android device
 ```
 
 The keylogger: `cd setup\keylogger\Windows` → `.\build.ps1` → `.\run.ps1` → `.\check.ps1`.
-It writes `logs\YYYY-MM-DD__HH-MM-SS.log`, which the commit agent reads into the
-**Keylogger Report** section of `CHANGELOG.md`.
+It writes `logs\YYYY-MM-DD__HH-MM-SS.log`; the commit skill may use it for a factual,
+redacted **Keylogger Report** in `CHANGELOG.md`, without reproducing captured keystrokes.
 
 ## Where the 20+ commits come from
 
