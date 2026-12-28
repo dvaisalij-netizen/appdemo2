@@ -4,6 +4,25 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [6196cfa] - 2026-12-28 21:18:32 IST
+
+- **Progression**: `bc3493d` --> `6196cfa`
+- **Old Commit Hash**: `bc3493d`
+- **New Commit Hash**: `6196cfa`
+- **Timestamp (IST)**: `2026-12-28 21:18:32 IST`
+- **Commit Message**: `docs(changelog): record progression for bc3493d`
+
+### Progression Summary
+Added optional location with an in-app privacy explanation before the system prompt, on-device distance badges and Nearest first sorting in Explore.
+Place details now offers Navigate with map when coordinates exist; added controller tests for permission/error states and external intents plus widget tests for the location flow.
+flutter analyze: No issues found; flutter test: 14 passed. Screenshot: assets/screenshots/05-explore-nearby.png.
+
+### Keylogger Report
+No keylogger log was inspected for this entry.
+No comparison with captured keystrokes was performed.
+
+---
+
 ## [bc3493d] - 2026-12-28 21:04:54 IST
 
 - **Progression**: `138bc37` --> `4a5e244` --> `bc3493d`
