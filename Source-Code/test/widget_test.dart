@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:safemate/main.dart';
+import 'package:safemate/models/place.dart';
 import 'package:safemate/state/app_controller.dart';
 
 import 'test_helpers.dart';
@@ -48,6 +49,13 @@ void main() {
     matching: find.text(label),
   );
 
+  Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets(
     'onboarding shows safety features and finishes with Get Started',
     (tester) async {
@@ -93,6 +101,7 @@ void main() {
     await tester.tap(navLabel('Explore'));
     await tester.pumpAndSettle();
     expect(find.text('Explore places'), findsOneWidget);
+    expect(find.text('No places yet'), findsOneWidget);
 
     await tester.tap(navLabel('Saved Places'));
     await tester.pumpAndSettle();
@@ -103,4 +112,191 @@ void main() {
     expect(find.text('Profile'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('manual place form validates, saves, edits and deletes', (
+    tester,
+  ) async {
+    configureView(tester);
+    await prepare();
+    await pumpApp(tester);
+
+    await tester.tap(navLabel('Explore'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('explore-add-place')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('place-save-button')));
+    await tester.pump();
+    expect(find.text('Please enter a place name.'), findsOneWidget);
+    expect(find.text('Please enter an area name.'), findsOneWidget);
+    expect(find.text('Please enter an address.'), findsOneWidget);
+    expect(find.text('Please enter the opening hours.'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('place-name-field')),
+      'Central Police Booth',
+    );
+    await tester.enterText(
+      find.byKey(const Key('place-area-field')),
+      'MG Road',
+    );
+    await tester.enterText(
+      find.byKey(const Key('place-address-field')),
+      '12 Main Street',
+    );
+    await tester.enterText(
+      find.byKey(const Key('place-hours-field')),
+      'Open 24 hours',
+    );
+    await tester.enterText(
+      find.byKey(const Key('place-latitude-field')),
+      '12.9716',
+    );
+    await tester.enterText(
+      find.byKey(const Key('place-longitude-field')),
+      '77.5946',
+    );
+    await tester.enterText(
+      find.byKey(const Key('place-notes-field')),
+      'Ask at the front counter',
+    );
+    await tester.ensureVisible(find.byKey(const Key('place-save-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('place-save-button')));
+    await tester.pumpAndSettle();
+
+    expect(controller.places, hasLength(1));
+    expect(controller.places.single.name, 'Central Police Booth');
+    expect(controller.places.single.notes, 'Ask at the front counter');
+    expect(find.text('Central Police Booth'), findsOneWidget);
+
+    await tester.tap(find.text('Central Police Booth'));
+    await tester.pumpAndSettle();
+    expect(find.text('Place details'), findsOneWidget);
+    expect(find.text('12 Main Street'), findsOneWidget);
+    expect(find.text('Open 24 hours'), findsOneWidget);
+    expect(find.text('12.97160, 77.59460'), findsOneWidget);
+
+    await tapVisible(tester, find.byKey(const Key('details-edit-place')));
+    await tester.enterText(
+      find.byKey(const Key('place-name-field')),
+      'Updated Police Booth',
+    );
+    await tester.ensureVisible(find.byKey(const Key('place-save-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('place-save-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Updated Police Booth'), findsWidgets);
+
+    await tapVisible(tester, find.byKey(const Key('details-delete-place')));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Delete'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.places, isEmpty);
+    expect(find.text('No places yet'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('explore search and category filter narrow the place list', (
+    tester,
+  ) async {
+    configureView(tester);
+    await prepare();
+    await controller.addPlace(
+      makePlace(
+        name: 'Central Police Booth',
+        area: 'MG Road',
+        category: PlaceCategory.policeBooth,
+        updatedAt: 100,
+      ),
+    );
+    await controller.addPlace(
+      makePlace(
+        name: 'Bright Park Help Desk',
+        area: 'Cubbon Park',
+        category: PlaceCategory.helpDesk,
+        updatedAt: 200,
+      ),
+    );
+    await pumpApp(tester);
+
+    await tester.tap(navLabel('Explore'));
+    await tester.pumpAndSettle();
+    expect(find.text('Central Police Booth'), findsOneWidget);
+    expect(find.text('Bright Park Help Desk'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('explore-search-field')),
+      'cubbon',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Central Police Booth'), findsNothing);
+    expect(find.text('Bright Park Help Desk'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('explore-search-field')),
+      '',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Police Booth'));
+    await tester.pumpAndSettle();
+    expect(find.text('Central Police Booth'), findsOneWidget);
+    expect(find.text('Bright Park Help Desk'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'coordinates require both values and invalid latitude is blocked',
+    (tester) async {
+      configureView(tester);
+      await prepare();
+      await pumpApp(tester);
+
+      await tester.tap(navLabel('Explore'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('explore-add-place')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(const Key('place-name-field')), 'Desk');
+      await tester.enterText(find.byKey(const Key('place-area-field')), 'Area');
+      await tester.enterText(
+        find.byKey(const Key('place-address-field')),
+        'Road',
+      );
+      await tester.enterText(
+        find.byKey(const Key('place-hours-field')),
+        '9 to 5',
+      );
+      await tester.enterText(
+        find.byKey(const Key('place-latitude-field')),
+        '12.9',
+      );
+      await tester.ensureVisible(find.byKey(const Key('place-save-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('place-save-button')));
+      await tester.pump();
+      expect(
+        find.text('Enter both latitude and longitude, or leave both empty.'),
+        findsOneWidget,
+      );
+      expect(controller.places, isEmpty);
+
+      await tester.enterText(
+        find.byKey(const Key('place-latitude-field')),
+        '200',
+      );
+      await tester.enterText(
+        find.byKey(const Key('place-longitude-field')),
+        '77.5',
+      );
+      await tester.tap(find.byKey(const Key('place-save-button')));
+      await tester.pump();
+      expect(find.text('Enter a latitude from -90 to 90.'), findsOneWidget);
+      expect(controller.places, isEmpty);
+    },
+  );
 }
