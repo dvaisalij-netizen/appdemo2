@@ -80,12 +80,12 @@ void main() {
 
       expect(controller.onboardingDone, isTrue);
       expect(navLabel('Home'), findsOneWidget);
-      expect(find.textContaining('Find a safe place'), findsOneWidget);
+      expect(find.text('Emergency access'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets('bottom navigation switches between the four main tabs', (
+  testWidgets('home dashboard, categories and bottom navigation render empty', (
     tester,
   ) async {
     configureView(tester);
@@ -93,6 +93,12 @@ void main() {
     await pumpApp(tester);
 
     expect(find.text('SafeMate'), findsWidgets);
+    expect(find.text('Emergency access'), findsOneWidget);
+    expect(find.text('Nearby categories'), findsOneWidget);
+    expect(find.text('Police Booth'), findsOneWidget);
+    expect(find.text('Help Desk'), findsOneWidget);
+    expect(find.text('Well-Lit Public Place'), findsOneWidget);
+    expect(find.text('No places yet'), findsOneWidget);
     expect(navLabel('Home'), findsOneWidget);
     expect(navLabel('Explore'), findsOneWidget);
     expect(navLabel('Saved Places'), findsOneWidget);
@@ -110,6 +116,74 @@ void main() {
     await tester.tap(navLabel('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('Profile'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('home category tile opens filtered explore tab', (
+    tester,
+  ) async {
+    configureView(tester);
+    await prepare();
+    await controller.addPlace(
+      makePlace(
+        name: 'Central Police Booth',
+        category: PlaceCategory.policeBooth,
+        updatedAt: 100,
+      ),
+    );
+    await controller.addPlace(
+      makePlace(
+        name: 'Bright Park Help Desk',
+        area: 'Cubbon Park',
+        category: PlaceCategory.helpDesk,
+        updatedAt: 200,
+      ),
+    );
+    await pumpApp(tester);
+
+    expect(find.text('Your places'), findsOneWidget);
+    expect(find.text('2 saved on this device'), findsOneWidget);
+
+    await tester.tap(find.text('Help Desk').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Explore places'), findsOneWidget);
+    expect(find.text('Bright Park Help Desk'), findsOneWidget);
+    expect(find.text('Central Police Booth'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('emergency 112 requires confirmation before opening dialer', (
+    tester,
+  ) async {
+    configureView(tester);
+    await prepare();
+    await pumpApp(tester);
+
+    await tester.tap(find.byKey(const Key('home-call-112')));
+    await tester.pumpAndSettle();
+    expect(find.text('Call 112?'), findsOneWidget);
+    expect(launchService.launched, isEmpty);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(launchService.launched, isEmpty);
+
+    await tester.tap(find.byKey(const Key('home-call-112')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Call 112'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(launchService.launched, hasLength(1));
+    expect(launchService.launched.single.toString(), 'tel:112');
+
+    await tester.tap(find.byTooltip('Emergency information'));
+    await tester.pumpAndSettle();
+    expect(find.text('Emergency? Call 112'), findsOneWidget);
+    expect(find.text('1091'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
