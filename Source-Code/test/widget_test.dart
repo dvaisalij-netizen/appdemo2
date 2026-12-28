@@ -251,6 +251,20 @@ void main() {
     expect(find.text('Open 24 hours'), findsOneWidget);
     expect(find.text('12.97160, 77.59460'), findsOneWidget);
 
+    await tester.tap(find.byKey(const Key('details-toggle-saved')));
+    await tester.pumpAndSettle();
+    expect(controller.savedCount, 1);
+
+    await tapVisible(tester, find.byKey(const Key('details-edit-note')));
+    await tester.enterText(
+      find.byKey(const Key('note-field')),
+      'Useful at night',
+    );
+    await tester.tap(find.byKey(const Key('note-save-button')));
+    await tester.pumpAndSettle();
+    expect(controller.places.single.notes, 'Useful at night');
+    expect(find.text('Useful at night'), findsOneWidget);
+
     await tapVisible(tester, find.byKey(const Key('details-edit-place')));
     await tester.enterText(
       find.byKey(const Key('place-name-field')),
@@ -373,4 +387,63 @@ void main() {
       expect(controller.places, isEmpty);
     },
   );
+
+  testWidgets('saved places screen searches, removes and deletes bookmarks', (
+    tester,
+  ) async {
+    configureView(tester);
+    await prepare();
+    await controller.addPlace(
+      makePlace(
+        name: 'Park View Help Desk',
+        area: 'Indiranagar',
+        isSaved: true,
+        updatedAt: 100,
+      ),
+    );
+    await controller.addPlace(
+      makePlace(
+        name: 'Night Market Police Booth',
+        area: 'Shivajinagar',
+        category: PlaceCategory.policeBooth,
+        isSaved: false,
+        updatedAt: 200,
+      ),
+    );
+    await pumpApp(tester);
+
+    await tester.tap(navLabel('Saved Places'));
+    await tester.pumpAndSettle();
+    expect(find.text('Park View Help Desk'), findsOneWidget);
+    expect(find.text('Night Market Police Booth'), findsNothing);
+
+    await tester.enterText(
+      find.byKey(const Key('saved-search-field')),
+      'nowhere',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No saved places match'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('saved-search-field')),
+      'indiranagar',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Park View Help Desk'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Saved place options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete place'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Delete'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.places, hasLength(1));
+    expect(find.text('No saved places yet'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

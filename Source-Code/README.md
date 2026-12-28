@@ -1,32 +1,49 @@
-# CostFlow
+# SafeMate
 
-**Make Smarter Career Moves.** CostFlow is a Flutter app for comparing job
-offers, salaries and monthly living costs across Indian cities so you can see
-where your take-home pay goes furthest.
+**Your safety companion.** SafeMate is a Flutter Android app for keeping a personal
+list of safe public places — police booths, help desks and well-lit public places —
+that you enter manually and store privately on your device.
 
 ## Features
 
-- **Onboarding & authentication** – sign up, sign in, password reset and change
-  password. Firebase Authentication + Cloud Firestore are used automatically
-  when Firebase is configured; otherwise the app runs fully offline with
-  device-only accounts (salted SHA-256 password hashes) and local storage.
-- **Salary & offers** – monthly gross, tax %, PF %, other deductions, automatic
-  monthly/annual take-home, and saved job offers compared side by side.
-- **City expense profiles** – full CRUD with six categories (accommodation,
-  food, transportation, electricity, internet, entertainment). Six sample Indian
-  city templates (Bangalore, Chennai, Coimbatore, Hyderabad, Pune, Mumbai) are
-  included as clearly labelled estimates.
-- **Comparisons** – compare any selected cities against your current salary or
-  any saved offer, with savings/month, savings %, annual savings, best city,
-  pie/bar charts and saved comparison history.
-- **Reports & PDF** – export a professional PDF report (saved to app documents
-  and shared via the system share sheet) and view/copy the summary.
-- **Smart insights** – automatic category share, savings-rate and offer
-  recommendations based on your numbers.
-- **English & Tamil** UI with persistent dark/light theme.
-- **Responsive layout** for phones and tablets with Material 3 design.
+- Animated SafeMate splash screen with a custom shield logo.
+- Three-step onboarding with **Skip** and **Get Started** actions.
+- Home dashboard with area search, emergency access, category tiles and recent places.
+- Bottom navigation: **Home**, **Explore**, **Saved Places** and **Profile**.
+- Categories: **Police Booth**, **Help Desk** and **Well-Lit Public Place**.
+- Full manual CRUD for places: name, category, area/locality, full address,
+  opening hours, optional coordinates and personal notes.
+- Area-based search across place name, area, address and opening hours.
+- Optional GPS location with an in-app permission explanation before the system prompt.
+- Distance calculation and **Nearest first** sorting when location is available.
+- External map navigation using saved coordinates (`geo:` intent with a Google Maps
+  web fallback).
+- Bookmark/save places and manage them from the Saved Places screen with search and
+  delete options.
+- One-tap **Call 112** from the dashboard, profile and emergency screen — always
+  requires confirmation before opening the phone dialer.
+- Emergency information screen with useful safety contacts and practical guidance.
+- SQLite persistence for places, notes, bookmarks, onboarding preference and theme.
+- Loading indicators, form validation, empty states and error handling.
+- Material 3 light and dark themes using navy blue, purple, white and soft pink.
+- **No demo data and no predefined places** — storage starts empty.
 
-## Run & test
+## Privacy
+
+Everything is stored locally in SQLite on the device. There are no accounts, no
+analytics and no uploads. Location is optional and used only on-device to calculate
+distance to places you saved.
+
+## Dependencies
+
+Kept intentionally small:
+
+- `sqflite` + `path` — local SQLite database
+- `geolocator` — optional GPS location and permission handling
+- `url_launcher` — phone dialer and external map apps
+- `material_ui` — official Flutter Material UI package
+
+## Run and test
 
 All commands run from `Source-Code/`:
 
@@ -35,8 +52,7 @@ cd Source-Code
 flutter pub get
 flutter analyze
 flutter test
-flutter run                     # Android device / emulator
-flutter run -d chrome --web-port=8080
+flutter run
 ```
 
 ## Build the release APK
@@ -44,54 +60,40 @@ flutter run -d chrome --web-port=8080
 ```powershell
 cd Source-Code
 flutter build apk --release
-Copy-Item build\app\outputs\flutter-apk\app-release.apk ..\apk\CostFlow-release.apk -Force
+Copy-Item build\app\outputs\flutter-apk\app-release.apk ..\apk\SafeMate-1.0.0.apk -Force
 ```
 
-The ready-to-install APK lives at `apk/CostFlow-release.apk` in the repository
-root. Install it with:
+Release builds currently use the Flutter debug signing config so the APK is directly
+installable for testing. Configure a production keystore before publishing to a store.
 
-```powershell
-adb install -r apk\CostFlow-release.apk
-```
+## Android configuration
 
-Release builds currently use the Flutter debug signing config so the APK can be
-installed directly for testing. Configure a production keystore before
-publishing to a store.
-
-## Firebase configuration (optional)
-
-The app works out of the box in offline mode. To enable Firebase Auth +
-Firestore sync, pass your Firebase Android app values at build time:
-
-```powershell
-flutter build apk --release `
-  --dart-define=FIREBASE_API_KEY=... `
-  --dart-define=FIREBASE_APP_ID=... `
-  --dart-define=FIREBASE_MESSAGING_SENDER_ID=... `
-  --dart-define=FIREBASE_PROJECT_ID=... `
-  --dart-define=FIREBASE_STORAGE_BUCKET=... `
-  --dart-define=FIREBASE_AUTH_DOMAIN=...
-```
-
-Enable **Email/Password** in Firebase Authentication and deploy
-`Source-Code/firestore.rules` so each user can only read/write their own
-`users/{uid}` and `users/{uid}/appData/main` documents. No
-`google-services.json` is required with this setup.
+- Application ID / namespace: `com.safemate.app`
+- App label: `SafeMate`
+- Permissions: `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` (optional GPS) and
+  `INTERNET` (Flutter debug tooling / map web fallback)
+- Dialer and external map access are declared through Android `<queries>` intents;
+  no `CALL_PHONE` permission is required because SafeMate opens the dialer instead of
+  placing calls directly.
 
 ## Project layout
 
-```
+```text
 lib/
-  main.dart                 App entry, routing, theme/locale wiring
-  firebase_options.dart     Firebase options from --dart-define
-  models/                   Salary, offers, cities, comparisons, sample cities
-  services/                 Backend interface, Firebase + offline backends, PDF
-  state/app_controller.dart App state, auth, persistence, calculations
-  screens/                  Splash, onboarding, auth, dashboard, salary, cities,
-                            compare, history, insights, reports, profile, shell
-  l10n/app_strings.dart     English & Tamil strings
-  theme/app_theme.dart      Light/dark Material 3 themes
-  utils/                    Formatters, insight engine
-  widgets/                  Shared widgets and fl_chart charts
-assets/images/logo.png      CostFlow logo / launcher icon source
+  main.dart                       App entry, splash/onboarding routing, theme
+  models/place.dart               SafePlace model and categories
+  data/place_repository.dart      Persistence contract
+  data/app_database.dart          SQLite implementation (places + settings)
+  services/location_service.dart  Geolocator permission and position wrapper
+  services/launch_service.dart    url_launcher wrapper for dialer and maps
+  state/app_controller.dart       App state, search, distance sorting, location flow
+  theme/app_theme.dart            Navy/purple/soft-pink Material 3 themes
+  utils/distance.dart             Haversine distance and formatting
+  screens/                        Splash, onboarding, shell, home, explore, saved,
+                                  profile, place form, place details, emergency
+  widgets/                        Logo, shared controls, place card, dialogs/actions
+test/
+  app_controller_test.dart        CRUD, search, permissions, distance, intents
+  widget_test.dart                Onboarding, navigation, CRUD UI, emergency,
+                                  location flow and compact layout checks
 ```

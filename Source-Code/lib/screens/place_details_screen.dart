@@ -12,6 +12,23 @@ class PlaceDetailsScreen extends StatelessWidget {
 
   final int placeId;
 
+  Future<void> _toggleSaved(
+    BuildContext context,
+    AppController controller,
+    SafePlace place,
+  ) async {
+    final wasSaved = place.isSaved;
+    final ok = await controller.toggleSaved(place);
+    if (!context.mounted) return;
+    final message = ok
+        ? (wasSaved
+              ? 'Removed "${place.name}" from saved places.'
+              : 'Saved "${place.name}" for quick access.')
+        : (controller.actionError ?? 'Could not update saved places.');
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _edit(BuildContext context, SafePlace place) async {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => PlaceFormScreen(place: place)),
@@ -27,6 +44,30 @@ class PlaceDetailsScreen extends StatelessWidget {
     if (deleted && context.mounted) {
       Navigator.of(context).pop();
     }
+  }
+
+  Future<void> _editNote(
+    BuildContext context,
+    AppController controller,
+    SafePlace place,
+  ) async {
+    final result = await showDialog<String>(
+      context: context,
+      builder: (_) => _NoteEditorDialog(initialText: place.notes),
+    );
+    if (result == null || !context.mounted) return;
+
+    final ok = await controller.updateNotes(place.id!, result);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Note saved on this device.'
+              : (controller.actionError ?? 'Could not save your note.'),
+        ),
+      ),
+    );
   }
 
   @override
@@ -46,6 +87,17 @@ class PlaceDetailsScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Place details'),
         actions: [
+          IconButton(
+            key: const Key('details-toggle-saved'),
+            tooltip: place.isSaved ? 'Remove bookmark' : 'Save place',
+            onPressed: () => _toggleSaved(context, controller, place),
+            icon: Icon(
+              place.isSaved
+                  ? Icons.bookmark_rounded
+                  : Icons.bookmark_border_rounded,
+              color: place.isSaved ? AppColors.pink : null,
+            ),
+          ),
           PopupMenuButton<String>(
             tooltip: 'Place details options',
             onSelected: (value) {
@@ -200,6 +252,46 @@ class PlaceDetailsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
+          SectionHeader(
+            title: 'Personal note',
+            subtitle: 'Stored only on this device',
+            trailing: TextButton.icon(
+              key: const Key('details-edit-note'),
+              onPressed: () => _editNote(context, controller, place),
+              icon: const Icon(Icons.edit_note_rounded, size: 18),
+              label: const Text('Edit'),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: place.notes.trim().isEmpty
+                  ? Row(
+                      children: [
+                        Icon(
+                          Icons.sticky_note_2_outlined,
+                          color: theme.textTheme.bodySmall?.color,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'No note yet. Add a reminder about access, lighting or timing.',
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ),
+                      ],
+                    )
+                  : SizedBox(
+                      width: double.infinity,
+                      child: SelectableText(
+                        place.notes,
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(height: 20),
           Row(
             children: [
               Expanded(
@@ -233,29 +325,62 @@ class PlaceDetailsScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.lock_outline_rounded,
-                    color: theme.textTheme.bodySmall?.color,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'This place is stored only on this device.',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ],
       ),
+    );
+  }
+}
+
+class _NoteEditorDialog extends StatefulWidget {
+  const _NoteEditorDialog({required this.initialText});
+
+  final String initialText;
+
+  @override
+  State<_NoteEditorDialog> createState() => _NoteEditorDialogState();
+}
+
+class _NoteEditorDialogState extends State<_NoteEditorDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialText);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Personal note'),
+      content: TextField(
+        key: const Key('note-field'),
+        controller: _controller,
+        autofocus: true,
+        maxLines: 4,
+        maxLength: 500,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(
+          hintText: 'Add something you want to remember about this place',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('note-save-button'),
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: const Text('Save note'),
+        ),
+      ],
     );
   }
 }
