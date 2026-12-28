@@ -4,6 +4,25 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [8ee272b] - 2026-12-28 20:30:01 IST
+
+- **Progression**: `e59d57b` --> `8ee272b`
+- **Old Commit Hash**: `e59d57b`
+- **New Commit Hash**: `8ee272b`
+- **Timestamp (IST)**: `2026-12-28 20:30:01 IST`
+- **Commit Message**: `feat(core): pivot to SafeMate foundation with SQLite, theming and navigation`
+
+### Progression Summary
+Replaced CostFlow with SafeMate foundation: models, SQLite repository, controller, services, Material 3 light/dark theme and branded splash/onboarding.
+Added four-tab bottom navigation shell, Android rebrand, web platform preview with localStorage repository and M1 tests.
+flutter analyze: No issues found; flutter test: 4 passed. Screenshot: assets/screenshots/01-onboarding.png.
+
+### Keylogger Report
+No keylogger log was inspected for this entry.
+No comparison with captured keystrokes was performed.
+
+---
+
 ## [a2b4a70] - 2026-12-10 23:51:22 IST
 
 - **Progression**: `a46535e` --> `57bde24` --> `a2b4a70`
