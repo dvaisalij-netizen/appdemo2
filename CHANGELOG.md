@@ -4,13 +4,13 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
-## [6196cfa] - 2026-12-28 21:18:32 IST
+## [092870a] - 2026-12-28 21:29:26 IST
 
-- **Progression**: `bc3493d` --> `6196cfa`
-- **Old Commit Hash**: `bc3493d`
-- **New Commit Hash**: `6196cfa`
-- **Timestamp (IST)**: `2026-12-28 21:18:32 IST`
-- **Commit Message**: `docs(changelog): record progression for bc3493d`
+- **Progression**: `6196cfa` --> `91689df` --> `092870a`
+- **Old Commit Hash**: `6196cfa` (changelog commit: `91689df`)
+- **New Commit Hash**: `092870a`
+- **Timestamp (IST)**: `2026-12-28 21:29:26 IST`
+- **Commit Message**: `feat(location): add optional GPS distances, nearby sorting and map navigation`
 
 ### Progression Summary
 Added optional location with an in-app privacy explanation before the system prompt, on-device distance badges and Nearest first sorting in Explore.
