@@ -1,21 +1,25 @@
-name: safemate
-description: "SafeMate - a personal safety companion for finding and saving safe public places."
+name: evacuation_flow
+description: "EvacuationFlow - Plan Safe. Evacuate Smart. Building safety & emergency evacuation management."
 publish_to: 'none'
 
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.14.4
+  sdk: ^3.11.0
 
 dependencies:
   flutter:
     sdk: flutter
-  material_ui: ^1.14.0
-  sqflite: ^2.4.2
+  flutter_localizations:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  shared_preferences: ^2.3.2
   path: ^1.9.1
-  geolocator: ^14.0.2
-  url_launcher: ^6.3.2
-  web: ^1.1.2
+  path_provider: ^2.1.4
+  uuid: ^4.5.1
+  image_picker: ^1.1.2
+  pdf: ^3.11.1
+  printing: ^5.13.4
 
 dev_dependencies:
   flutter_test:

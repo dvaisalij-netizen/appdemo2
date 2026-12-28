@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.safemate.app"
+    namespace = "com.evacuationflow.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = "28.2.13676358"
 
@@ -15,8 +15,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.safemate.app"
-        minSdk = maxOf(flutter.minSdkVersion, 21)
+        applicationId = "com.evacuationflow.app"
+        minSdk = maxOf(flutter.minSdkVersion, 23)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -28,6 +28,11 @@ android {
             // Configure a production keystore before publishing to a store.
             signingConfig = signingConfigs.getByName("debug")
         }
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 }
 

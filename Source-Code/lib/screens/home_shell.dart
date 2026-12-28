@@ -1,65 +1,94 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
-import 'explore_screen.dart';
-import 'home_screen.dart';
-import 'profile_screen.dart';
-import 'saved_screen.dart';
+import '../core/constants/app_constants.dart';
+import '../state/app_state.dart';
+import 'buildings_screen.dart';
+import 'dashboard_screen.dart';
+import 'floor_map_screen.dart';
+import 'plans_screen.dart';
+import 'settings_screen.dart';
 
-class HomeShell extends StatefulWidget {
+/// Primary navigation shell routing between EvacuationFlow's five screens.
+class HomeShell extends StatelessWidget {
   const HomeShell({super.key});
 
-  @override
-  State<HomeShell> createState() => _HomeShellState();
-}
+  static const _titles = <String>[
+    AppConstants.appName,
+    'Buildings',
+    'Floor Map',
+    'Evacuation Plans',
+    'Settings',
+  ];
 
-class _HomeShellState extends State<HomeShell> {
-  int _index = 0;
+  static const _destinations = <NavigationDestination>[
+    NavigationDestination(
+      icon: Icon(Icons.dashboard_outlined),
+      selectedIcon: Icon(Icons.dashboard),
+      label: 'Dashboard',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.apartment_outlined),
+      selectedIcon: Icon(Icons.apartment),
+      label: 'Buildings',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.map_outlined),
+      selectedIcon: Icon(Icons.map),
+      label: 'Floor Map',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.route_outlined),
+      selectedIcon: Icon(Icons.route),
+      label: 'Plans',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.settings_outlined),
+      selectedIcon: Icon(Icons.settings),
+      label: 'Settings',
+    ),
+  ];
 
-  void _goToTab(int index) {
-    if (index < 0 || index >= 4) return;
-    setState(() => _index = index);
-  }
+  static const _screens = <Widget>[
+    DashboardScreen(),
+    BuildingsScreen(),
+    FloorMapScreen(),
+    PlansScreen(),
+    SettingsScreen(),
+  ];
 
   @override
   Widget build(BuildContext context) {
+    final state = AppStateScope.of(context);
+    final currentIndex = state.selectedTabIndex;
+
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: IndexedStack(
-          index: _index,
-          children: [
-            HomeScreen(onNavigateTab: _goToTab),
-            const ExploreScreen(),
-            const SavedScreen(),
-            const ProfileScreen(),
-          ],
-        ),
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: _goToTab,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.explore_outlined),
-            selectedIcon: Icon(Icons.explore_rounded),
-            label: 'Explore',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.bookmark_border_rounded),
-            selectedIcon: Icon(Icons.bookmark_rounded),
-            label: 'Saved Places',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'Profile',
+      appBar: AppBar(
+        title: Text(_titles[currentIndex]),
+        actions: [
+          IconButton(
+            tooltip: 'Toggle theme',
+            onPressed: () {
+              final next = state.themeMode == ThemeMode.dark
+                  ? ThemeMode.light
+                  : ThemeMode.dark;
+              state.setThemeMode(next);
+            },
+            icon: Icon(
+              state.themeMode == ThemeMode.dark
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
+            ),
           ),
         ],
+      ),
+      body: IndexedStack(
+        index: currentIndex,
+        children: _screens,
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: currentIndex,
+        destinations: _destinations,
+        onDestinationSelected: state.setTabIndex,
       ),
     );
   }
