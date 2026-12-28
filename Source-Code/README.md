@@ -24,15 +24,17 @@ that you enter manually and store privately on your device.
   requires confirmation before opening the phone dialer.
 - Emergency information screen with useful safety contacts and practical guidance.
 - SQLite persistence for places, notes, bookmarks, onboarding preference and theme.
+- Chrome/web preview support for quick demos, backed by local browser storage.
 - Loading indicators, form validation, empty states and error handling.
 - Material 3 light and dark themes using navy blue, purple, white and soft pink.
 - **No demo data and no predefined places** — storage starts empty.
 
 ## Privacy
 
-Everything is stored locally in SQLite on the device. There are no accounts, no
-analytics and no uploads. Location is optional and used only on-device to calculate
-distance to places you saved.
+Everything is stored locally in SQLite on Android (and in `localStorage` in the
+Chrome preview build) on the device. There are no accounts, no analytics and no
+uploads. Location is optional and used only on-device to calculate distance to
+places you saved.
 
 ## Dependencies
 
@@ -41,6 +43,7 @@ Kept intentionally small:
 - `sqflite` + `path` — local SQLite database
 - `geolocator` — optional GPS location and permission handling
 - `url_launcher` — phone dialer and external map apps
+- `web` — browser `localStorage` repository for the Chrome preview
 - `material_ui` — official Flutter Material UI package
 
 ## Run and test
@@ -53,6 +56,12 @@ flutter pub get
 flutter analyze
 flutter test
 flutter run
+```
+
+To preview in Chrome:
+
+```powershell
+flutter run -d chrome --web-port=8080
 ```
 
 ## Build the release APK
@@ -84,6 +93,8 @@ lib/
   models/place.dart               SafePlace model and categories
   data/place_repository.dart      Persistence contract
   data/app_database.dart          SQLite implementation (places + settings)
+  data/repository_factory.dart    Platform-selected repository factory
+  data/web_place_repository.dart  Browser localStorage implementation
   services/location_service.dart  Geolocator permission and position wrapper
   services/launch_service.dart    url_launcher wrapper for dialer and maps
   state/app_controller.dart       App state, search, distance sorting, location flow
@@ -95,5 +106,8 @@ lib/
 test/
   app_controller_test.dart        CRUD, search, permissions, distance, intents
   widget_test.dart                Onboarding, navigation, CRUD UI, emergency,
-                                  location flow and compact layout checks
+                                  location flow, profile/theme and compact layout
+web/
+  index.html, manifest.json       Chrome preview shell (SafeMate branding)
+../assets/screenshots/            Real app captures referenced by the changelog
 ```

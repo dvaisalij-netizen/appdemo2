@@ -18,3 +18,7 @@ cd Source-Code
 flutter build apk --release
 Copy-Item build\app\outputs\flutter-apk\app-release.apk ..\apk\SafeMate-1.0.0.apk -Force
 ```
+
+App screenshots captured from the running SafeMate UI are available in
+[`../assets/screenshots/`](../assets/screenshots/) and are referenced from the
+changelog progression entries.

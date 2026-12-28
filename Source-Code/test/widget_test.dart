@@ -500,4 +500,76 @@ void main() {
     expect(nearY, lessThan(farY));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('profile shows stats, dark theme toggle and safety links', (
+    tester,
+  ) async {
+    configureView(tester);
+    await prepare();
+    await controller.addPlace(
+      makePlace(name: 'Saved Booth', isSaved: true),
+    );
+    await controller.setThemeMode(ThemeMode.light);
+    await pumpApp(tester);
+
+    await tester.tap(navLabel('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Places added'), findsOneWidget);
+    expect(find.text('Saved places'), findsOneWidget);
+    expect(find.text('Location'), findsOneWidget);
+    expect(find.text('Appearance'), findsOneWidget);
+    expect(find.text('Dark theme'), findsOneWidget);
+    expect(find.text('Emergency information'), findsOneWidget);
+    expect(find.text('Call 112'), findsOneWidget);
+    expect(find.text('About your data'), findsOneWidget);
+    expect(find.textContaining('no demo data'), findsOneWidget);
+    expect(
+      Theme.of(tester.element(find.text('Dark theme'))).brightness,
+      Brightness.light,
+    );
+
+    await tapVisible(tester, find.byType(Switch));
+    expect(controller.themeMode, ThemeMode.dark);
+    expect(repository.settings['theme_mode'], 'dark');
+    expect(
+      Theme.of(tester.element(find.text('Dark theme'))).brightness,
+      Brightness.dark,
+    );
+
+    await tapVisible(tester, find.byKey(const Key('profile-call-112')));
+    expect(find.text('Call 112?'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Call 112'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(launchService.launched.last.toString(), 'tel:112');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('compact phone layout renders all main tabs without overflow', (
+    tester,
+  ) async {
+    configureView(tester, size: const Size(360, 640));
+    await prepare();
+    await controller.addPlace(
+      makePlace(
+        name: 'Compact Test Booth',
+        area: 'Small Area',
+        latitude: 12.9716,
+        longitude: 77.5946,
+        isSaved: true,
+      ),
+    );
+    await pumpApp(tester);
+    expect(tester.takeException(), isNull);
+
+    for (final label in ['Explore', 'Saved Places', 'Profile', 'Home']) {
+      await tester.tap(navLabel(label));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+  });
 }
