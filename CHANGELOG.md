@@ -4,6 +4,25 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [138bc37] - 2026-12-28 20:51:08 IST
+
+- **Progression**: `565db8f` --> `461ecb5` --> `138bc37`
+- **Old Commit Hash**: `565db8f` (changelog commit: `461ecb5`)
+- **New Commit Hash**: `138bc37`
+- **Timestamp (IST)**: `2026-12-28 20:51:08 IST`
+- **Commit Message**: `feat(home): add safety dashboard, category shortcuts and emergency access`
+
+### Progression Summary
+Built the home dashboard with category shortcuts, recent places and a one-tap emergency access card with confirmation before dialing.
+Added the full emergency information screen with Indian helpline numbers and new widget tests for dashboard, category filtering and emergency dialer flow.
+flutter analyze: No issues found; flutter test: 9 passed. Screenshot: assets/screenshots/03-home-dashboard.png.
+
+### Keylogger Report
+No keylogger log was inspected for this entry.
+No comparison with captured keystrokes was performed.
+
+---
+
 ## [565db8f] - 2026-12-28 20:41:48 IST
 
 - **Progression**: `8ee272b` --> `3a04697` --> `565db8f`
