@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../l10n/app_strings.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/safe_mate_logo.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -18,22 +18,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   static const _slides = [
     _OnboardingSlide(
-      icon: Icons.location_city_rounded,
-      colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
-      titleKey: 'onboarding1Title',
-      descKey: 'onboarding1Desc',
+      icon: Icons.location_searching_rounded,
+      colors: [AppColors.navy, Color(0xFF4338CA)],
+      title: 'Find safety around you',
+      description: 'Manually add police booths, help desks and well-lit public places with their address and opening hours.',
     ),
     _OnboardingSlide(
-      icon: Icons.compare_arrows_rounded,
-      colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
-      titleKey: 'onboarding2Title',
-      descKey: 'onboarding2Desc',
+      icon: Icons.explore_rounded,
+      colors: [Color(0xFF4C1D95), AppColors.purple],
+      title: 'Know what is nearby',
+      description: 'Search by area, optionally share your location to sort places by distance, and open map navigation when coordinates are saved.',
     ),
     _OnboardingSlide(
-      icon: Icons.savings_rounded,
-      colors: [Color(0xFF7C3AED), Color(0xFF0EA5E9)],
-      titleKey: 'onboarding3Title',
-      descKey: 'onboarding3Desc',
+      icon: Icons.emergency_share_rounded,
+      colors: [AppColors.purple, AppColors.pink],
+      title: 'Help is one tap away',
+      description: 'Reach emergency guidance and call 112 with a clear confirmation step. Keep private notes and bookmarks on your device.',
     ),
   ];
 
@@ -44,8 +44,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<void> _finish() async {
-    final controller = AppControllerScope.of(context);
-    await controller.completeOnboarding();
+    await AppControllerScope.of(context).completeOnboarding();
   }
 
   void _next() {
@@ -61,26 +60,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              padding: const EdgeInsets.fromLTRB(20, 10, 12, 4),
               child: Row(
                 children: [
-                  const CostFlowLogo(size: 38),
-                  const SizedBox(width: 10),
-                  Text(
-                    context.tr('appName'),
-                    style: theme.textTheme.titleLarge,
-                  ),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: _finish,
-                    child: Text(context.tr('skip')),
-                  ),
+                  const Expanded(child: SafeMateBrand(logoSize: 40)),
+                  TextButton(onPressed: _finish, child: const Text('Skip')),
                 ],
               ),
             ),
@@ -90,11 +79,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 itemCount: _slides.length,
                 onPageChanged: (value) => setState(() => _index = value),
                 itemBuilder: (context, index) =>
-                    _buildSlide(context, _slides[index]),
+                    _buildSlide(context, _slides[index], index),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 22),
               child: Column(
                 children: [
                   Row(
@@ -104,26 +93,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         AnimatedContainer(
                           duration: const Duration(milliseconds: 240),
                           margin: const EdgeInsets.symmetric(horizontal: 4),
-                          width: i == _index ? 26 : 8,
+                          width: i == _index ? 28 : 8,
                           height: 8,
                           decoration: BoxDecoration(
                             color: i == _index
-                                ? AppColors.primary
-                                : AppColors.primary.withValues(alpha: 0.2),
+                                ? AppColors.purple
+                                : AppColors.purple.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(99),
                           ),
                         ),
                     ],
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 20),
                   PrimaryGradientButton(
                     label: _index == _slides.length - 1
-                        ? context.tr('getStarted')
-                        : context.tr('next'),
+                        ? 'Get Started'
+                        : 'Next',
                     onPressed: _next,
                     icon: _index == _slides.length - 1
-                        ? Icons.arrow_forward_rounded
-                        : null,
+                        ? Icons.check_circle_outline_rounded
+                        : Icons.arrow_forward_rounded,
                   ),
                 ],
               ),
@@ -134,16 +123,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _buildSlide(BuildContext context, _OnboardingSlide slide) {
+  Widget _buildSlide(BuildContext context, _OnboardingSlide slide, int index) {
     final theme = Theme.of(context);
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
       child: Column(
         children: [
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Container(
-            width: 240,
-            height: 240,
+            width: 230,
+            height: 230,
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: slide.colors,
@@ -175,30 +164,42 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                 ),
                 Positioned(
-                  bottom: 28,
+                  bottom: 26,
                   left: 24,
                   child: Container(
-                    width: 70,
-                    height: 70,
+                    width: 68,
+                    height: 68,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
                   ),
                 ),
-                Icon(slide.icon, size: 112, color: Colors.white),
+                Icon(slide.icon, size: 108, color: Colors.white),
+                Positioned(
+                  top: 30,
+                  left: 30,
+                  child: Text(
+                    '0${index + 1}',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.75),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
-          const SizedBox(height: 34),
+          const SizedBox(height: 32),
           Text(
-            context.tr(slide.titleKey),
+            slide.title,
             textAlign: TextAlign.center,
             style: theme.textTheme.headlineMedium,
           ),
           const SizedBox(height: 12),
           Text(
-            context.tr(slide.descKey),
+            slide.description,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyLarge?.copyWith(
               color: theme.textTheme.bodyMedium?.color,
@@ -214,13 +215,12 @@ class _OnboardingSlide {
   const _OnboardingSlide({
     required this.icon,
     required this.colors,
-    required this.titleKey,
-    required this.descKey,
+    required this.title,
+    required this.description,
   });
 
   final IconData icon;
   final List<Color> colors;
-  final String titleKey;
-  final String descKey;
+  final String title;
+  final String description;
 }
-

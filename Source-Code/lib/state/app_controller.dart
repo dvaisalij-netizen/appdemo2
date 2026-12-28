@@ -1,387 +1,344 @@
-import 'dart:async';
+import 'package:material_ui/material_ui.dart';
 
-import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../data/place_repository.dart';
+import '../models/place.dart';
+import '../services/launch_service.dart';
+import '../services/location_service.dart';
+import '../utils/distance.dart';
 
-import '../models/models.dart';
-import '../models/sample_cities.dart';
-import '../services/backend.dart';
-import '../services/local_backend.dart';
+enum LocationStatus {
+  idle,
+  requesting,
+  available,
+  serviceDisabled,
+  permissionDenied,
+  permissionDeniedForever,
+  error,
+}
 
 class AppController extends ChangeNotifier {
   AppController({
-    required SharedPreferences prefs,
-    required bool firebaseReady,
-  })  : _prefs = prefs,
-        _firebaseReady = firebaseReady;
+    required this.repository,
+    required this.locationService,
+    required this.launchService,
+  });
 
-  final SharedPreferences _prefs;
-  final bool _firebaseReady;
-  late final AppBackend backend;
+  final PlaceRepository repository;
+  final LocationService locationService;
+  final LaunchService launchService;
 
-  bool _initializing = true;
-  bool get initializing => _initializing;
-
-  ThemeMode _themeMode = ThemeMode.light;
-  ThemeMode get themeMode => _themeMode;
-  bool get isDarkMode => _themeMode == ThemeMode.dark;
-
-  String _languageCode = 'en';
-  String get languageCode => _languageCode;
-
+  List<SafePlace> _places = [];
+  bool _loading = true;
+  bool _initialized = false;
   bool _onboardingDone = false;
+  String? _initialError;
+  String? _actionError;
+  ThemeMode _themeMode = ThemeMode.system;
+  GeoPoint? _currentLocation;
+  LocationStatus _locationStatus = LocationStatus.idle;
+  String _searchQuery = '';
+  PlaceCategory? _categoryFilter;
+
+  List<SafePlace> get places => List.unmodifiable(_places);
+  bool get loading => _loading;
+  bool get initialized => _initialized;
   bool get onboardingDone => _onboardingDone;
+  String? get initialError => _initialError;
+  String? get actionError => _actionError;
+  ThemeMode get themeMode => _themeMode;
+  GeoPoint? get currentLocation => _currentLocation;
+  LocationStatus get locationStatus => _locationStatus;
+  String get searchQuery => _searchQuery;
+  PlaceCategory? get categoryFilter => _categoryFilter;
 
-  bool _signedIn = false;
-  bool get isSignedIn => _signedIn;
-
-  String _uid = '';
-  String get uid => _uid;
-
-  String _userName = '';
-  String get userName => _userName;
-
-  String _userEmail = '';
-  String get userEmail => _userEmail;
-
-  UserData data = UserData();
-
-  String? lastCloudError;
-  bool _disposed = false;
-  bool _loadingAccount = false;
-  bool get loadingAccount => _loadingAccount;
-  StreamSubscription<BackendAccount?>? _authSub;
-  Timer? _persistTimer;
-
-  bool get isCloud => _firebaseReady && backend.isCloud;
-
-  static const _themeKey = 'costflow_theme_mode_v1';
-  static const _languageKey = 'costflow_language_v1';
-  static const _onboardingKey = 'costflow_onboarding_done_v1';
+  int get savedCount => _places.where((p) => p.isSaved).length;
 
   Future<void> initialize() async {
-    _themeMode = _prefs.getString(_themeKey) == 'dark'
-        ? ThemeMode.dark
-        : ThemeMode.light;
-    _languageCode =
-        _prefs.getString(_languageKey) == 'ta' ? 'ta' : 'en';
-    _onboardingDone = _prefs.getBool(_onboardingKey) ?? false;
-
-    backend = _firebaseReady ? FirebaseBackend() : LocalBackend(_prefs);
-    await backend.init();
-    _authSub = backend.authStateChanges.listen((account) {
-      final currentUid = account?.uid ?? '';
-      if (currentUid != _uid || (account == null && _signedIn)) {
-        unawaited(_applyAccount(account));
-      }
-    });
-    await _applyAccount(backend.currentAccount);
-    _initializing = false;
-    _notify();
-  }
-
-  Future<void> _applyAccount(BackendAccount? account) async {
-    if (account == null) {
-      _signedIn = false;
-      _uid = '';
-      _userName = '';
-      _userEmail = '';
-      data = UserData();
-      _loadingAccount = false;
-      _notify();
-      return;
-    }
-    _uid = account.uid;
-    _userEmail = account.email ?? '';
-    _loadingAccount = true;
-    _notify();
-    Map<String, dynamic>? raw;
+    _loading = true;
+    _initialError = null;
+    notifyListeners();
     try {
-      raw = await backend.loadUserData(account.uid);
-      lastCloudError = null;
-    } catch (e) {
-      lastCloudError = e.toString();
-    }
-    // The account may have changed while loading.
-    final current = backend.currentAccount;
-    if (current == null || current.uid != _uid) return;
-    data = UserData.fromMap(raw);
-    final storedName = account.name;
-    _userName = (storedName != null && storedName.trim().isNotEmpty)
-        ? storedName.trim()
-        : (_userEmail.isNotEmpty
-            ? _userEmail.split('@').first
-            : 'User');
-    _signedIn = true;
-    _loadingAccount = false;
-    _notify();
-  }
-
-  void _notify() {
-    if (!_disposed) notifyListeners();
-  }
-
-  void _schedulePersist() {
-    if (_uid.isEmpty) return;
-    _persistTimer?.cancel();
-    _persistTimer = Timer(const Duration(milliseconds: 450), () {
-      unawaited(_persistNow());
-    });
-  }
-
-  Future<void> _persistNow() async {
-    if (_uid.isEmpty) return;
-    try {
-      await backend.saveUserData(_uid, data.toMap());
-      if (lastCloudError != null) {
-        lastCloudError = null;
-        _notify();
-      }
-    } catch (e) {
-      lastCloudError = e.toString();
-      _notify();
+      _onboardingDone = await repository.getOnboardingDone();
+      final storedTheme = await repository.getSetting('theme_mode');
+      _themeMode = _parseThemeMode(storedTheme);
+      await _reloadPlaces();
+      _initialized = true;
+    } catch (_) {
+      _initialError = 'Could not load your saved data. Please try again.';
+    } finally {
+      _loading = false;
+      notifyListeners();
     }
   }
 
-  Future<void> flushPersist() async {
-    _persistTimer?.cancel();
-    await _persistNow();
-  }
-
-  // ---------------------------------------------------------------- Auth
-  Future<void> signUp({
-    required String name,
-    required String email,
-    required String password,
-  }) async {
-    await backend.signUp(name: name, email: email, password: password);
-    await _applyAccount(backend.currentAccount);
-  }
-
-  Future<void> signIn({
-    required String email,
-    required String password,
-  }) async {
-    await backend.signIn(email: email, password: password);
-    await _applyAccount(backend.currentAccount);
-  }
-
-  Future<void> signOut() async {
-    await flushPersist();
-    await backend.signOut();
-    _signedIn = false;
-    _uid = '';
-    _userName = '';
-    _userEmail = '';
-    data = UserData();
-    _notify();
-  }
-
-  Future<void> sendPasswordReset(String email) =>
-      backend.sendPasswordReset(email);
-
-  Future<void> changePassword({
-    required String currentPassword,
-    required String newPassword,
-  }) =>
-      backend.changePassword(
-        currentPassword: currentPassword,
-        newPassword: newPassword,
-      );
-
-  Future<void> updateProfileName(String name) async {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return;
-    await backend.updateDisplayName(trimmed);
-    _userName = trimmed;
-    _notify();
-    await _persistNow();
-  }
-
-  Future<void> setAvatarIndex(int index) async {
-    data.avatarIndex = index;
-    _notify();
-    _schedulePersist();
-  }
-
-  Future<void> deleteAccount() async {
-    _persistTimer?.cancel();
-    if (_uid.isNotEmpty) {
-      try {
-        await backend.deleteUserData(_uid);
-      } catch (_) {
-        // Account deletion below is the source of truth.
-      }
+  ThemeMode _parseThemeMode(String? value) {
+    switch (value) {
+      case 'light':
+        return ThemeMode.light;
+      case 'dark':
+        return ThemeMode.dark;
+      default:
+        return ThemeMode.system;
     }
-    await backend.deleteAccount();
-    _signedIn = false;
-    _uid = '';
-    _userName = '';
-    _userEmail = '';
-    data = UserData();
-    _notify();
   }
 
-  Future<void> clearAllData() async {
-    _persistTimer?.cancel();
-    data = UserData();
-    _notify();
-    await _persistNow();
+  String _themeModeValue(ThemeMode mode) {
+    switch (mode) {
+      case ThemeMode.light:
+        return 'light';
+      case ThemeMode.dark:
+        return 'dark';
+      case ThemeMode.system:
+        return 'system';
+    }
   }
 
-  // ------------------------------------------------------------ Preferences
-  Future<void> setThemeMode(ThemeMode mode) async {
-    _themeMode = mode;
-    await _prefs.setString(_themeKey, mode == ThemeMode.dark ? 'dark' : 'light');
-    _notify();
-  }
-
-  Future<void> toggleDarkMode(bool dark) =>
-      setThemeMode(dark ? ThemeMode.dark : ThemeMode.light);
-
-  Future<void> setLanguage(String code) async {
-    _languageCode = code == 'ta' ? 'ta' : 'en';
-    await _prefs.setString(_languageKey, _languageCode);
-    _notify();
+  Future<void> _reloadPlaces() async {
+    _places = await repository.getAllPlaces();
   }
 
   Future<void> completeOnboarding() async {
-    _onboardingDone = true;
-    await _prefs.setBool(_onboardingKey, true);
-    _notify();
-  }
-
-  // ------------------------------------------------------------ Salary/Offers
-  void updateSalary(SalaryProfile profile) {
-    data.salary = profile;
-    _notify();
-    _schedulePersist();
-  }
-
-  void upsertOffer(JobOffer offer) {
-    final index = data.offers.indexWhere((o) => o.id == offer.id);
-    if (index >= 0) {
-      data.offers[index] = offer;
-    } else {
-      data.offers.add(offer);
+    try {
+      await repository.setOnboardingDone(true);
+      _onboardingDone = true;
+    } catch (_) {
+      _actionError = 'Could not save onboarding preference.';
     }
-    _notify();
-    _schedulePersist();
+    notifyListeners();
   }
 
-  void deleteOffer(String id) {
-    data.offers.removeWhere((o) => o.id == id);
-    _notify();
-    _schedulePersist();
-  }
-
-  // ----------------------------------------------------------------- Cities
-  void upsertCity(CityProfile city) {
-    final index = data.cities.indexWhere((c) => c.id == city.id);
-    if (index >= 0) {
-      data.cities[index] = city;
-    } else {
-      data.cities.add(city);
+  Future<bool> addPlace(SafePlace place) async {
+    _actionError = null;
+    try {
+      await repository.insertPlace(place);
+      await _reloadPlaces();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      _actionError = 'Could not save this place. Please try again.';
+      notifyListeners();
+      return false;
     }
-    _notify();
-    _schedulePersist();
   }
 
-  void deleteCity(String id) {
-    data.cities.removeWhere((c) => c.id == id);
-    _notify();
-    _schedulePersist();
-  }
-
-  int addTemplateCities(List<CityTemplate> templates) {
-    var added = 0;
-    final existingNames =
-        data.cities.map((c) => c.name.trim().toLowerCase()).toSet();
-    for (final template in templates) {
-      if (existingNames.contains(template.name.trim().toLowerCase())) {
-        continue;
-      }
-      data.cities.add(
-        CityProfile(
-          id: _newId('city'),
-          name: template.name,
-          expenses: template.expenseMap,
-          createdAt: DateTime.now(),
-          isSample: true,
-        ),
-      );
-      existingNames.add(template.name.trim().toLowerCase());
-      added++;
+  Future<bool> updatePlace(SafePlace place) async {
+    _actionError = null;
+    if (place.id == null) {
+      _actionError = 'This place could not be found.';
+      notifyListeners();
+      return false;
     }
-    if (added > 0) {
-      _notify();
-      _schedulePersist();
+    try {
+      await repository.updatePlace(place);
+      await _reloadPlaces();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      _actionError = 'Could not update this place. Please try again.';
+      notifyListeners();
+      return false;
     }
-    return added;
   }
 
-  // -------------------------------------------------------------- Comparisons
-  ComparisonRecord calculateComparison({
-    required List<CityProfile> cities,
-    required double monthlyTakeHome,
-    required String salarySourceLabel,
-  }) {
-    final snapshots = cities.map((city) {
-      final expenses = city.totalExpenses;
-      final savings = monthlyTakeHome - expenses;
-      final percent = monthlyTakeHome > 0
-          ? savings / monthlyTakeHome * 100
-          : 0.0;
-      return CityComparisonSnapshot(
-        cityId: city.id,
-        cityName: city.name,
-        totalExpenses: expenses,
-        savingsMonthly: savings,
-        savingsPercent: percent,
-        expenses: city.normalizedExpenses,
-      );
-    }).toList()
-      ..sort((a, b) => b.savingsMonthly.compareTo(a.savingsMonthly));
+  Future<bool> deletePlace(int id) async {
+    _actionError = null;
+    try {
+      await repository.deletePlace(id);
+      await _reloadPlaces();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      _actionError = 'Could not delete this place. Please try again.';
+      notifyListeners();
+      return false;
+    }
+  }
 
-    return ComparisonRecord(
-      id: _newId('cmp'),
-      createdAt: DateTime.now(),
-      salarySourceLabel: salarySourceLabel,
-      monthlyTakeHome: monthlyTakeHome,
-      cities: snapshots,
+  Future<bool> toggleSaved(SafePlace place) async {
+    final id = place.id;
+    if (id == null) return false;
+    _actionError = null;
+    try {
+      await repository.setSaved(id, !place.isSaved);
+      await _reloadPlaces();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      _actionError = 'Could not update saved places. Please try again.';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> updateNotes(int id, String notes) async {
+    _actionError = null;
+    try {
+      await repository.updateNotes(id, notes.trim());
+      await _reloadPlaces();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      _actionError = 'Could not save your note. Please try again.';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  SafePlace? placeById(int? id) {
+    if (id == null) return null;
+    for (final place in _places) {
+      if (place.id == id) return place;
+    }
+    return null;
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    _themeMode = mode;
+    notifyListeners();
+    try {
+      await repository.setSetting('theme_mode', _themeModeValue(mode));
+    } catch (_) {
+      _actionError = 'Could not save theme preference.';
+      notifyListeners();
+    }
+  }
+
+  void updateSearch(String query) {
+    if (_searchQuery == query) return;
+    _searchQuery = query;
+    notifyListeners();
+  }
+
+  void setCategoryFilter(PlaceCategory? category) {
+    if (_categoryFilter == category) return;
+    _categoryFilter = category;
+    notifyListeners();
+  }
+
+  void clearFilters() {
+    if (_searchQuery.isEmpty && _categoryFilter == null) return;
+    _searchQuery = '';
+    _categoryFilter = null;
+    notifyListeners();
+  }
+
+  double? distanceKmFor(SafePlace place) {
+    final location = _currentLocation;
+    if (location == null || !place.hasCoordinates) return null;
+    return distanceKmBetween(
+      location.latitude,
+      location.longitude,
+      place.latitude!,
+      place.longitude!,
     );
   }
 
-  void addHistory(ComparisonRecord record) {
-    data.history.insert(0, record);
-    if (data.history.length > 50) {
-      data.history.removeRange(50, data.history.length);
+  List<SafePlace> filteredPlaces({
+    String? queryOverride,
+    PlaceCategory? category,
+    bool useActiveCategory = true,
+    bool savedOnly = false,
+    bool sortByDistance = false,
+  }) {
+    final query = (queryOverride ?? _searchQuery).trim().toLowerCase();
+    final activeCategory = useActiveCategory
+        ? (category ?? _categoryFilter)
+        : category;
+    final filtered = _places.where((place) {
+      if (savedOnly && !place.isSaved) return false;
+      if (activeCategory != null && place.category != activeCategory) {
+        return false;
+      }
+      if (query.isEmpty) return true;
+      return place.name.toLowerCase().contains(query) ||
+          place.area.toLowerCase().contains(query) ||
+          place.address.toLowerCase().contains(query) ||
+          place.category.label.toLowerCase().contains(query) ||
+          place.openingHours.toLowerCase().contains(query);
+    }).toList();
+
+    if (sortByDistance && _currentLocation != null) {
+      filtered.sort((a, b) {
+        final distanceA = distanceKmFor(a);
+        final distanceB = distanceKmFor(b);
+        if (distanceA == null && distanceB == null) {
+          return b.updatedAt.compareTo(a.updatedAt);
+        }
+        if (distanceA == null) return 1;
+        if (distanceB == null) return -1;
+        return distanceA.compareTo(distanceB);
+      });
+    } else {
+      filtered.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     }
-    _notify();
-    _schedulePersist();
+    return filtered;
   }
 
-  void deleteHistory(String id) {
-    data.history.removeWhere((h) => h.id == id);
-    _notify();
-    _schedulePersist();
+  Future<LocationStatus> enableLocation() async {
+    _locationStatus = LocationStatus.requesting;
+    notifyListeners();
+    try {
+      final serviceEnabled = await locationService.isServiceEnabled();
+      if (!serviceEnabled) {
+        _locationStatus = LocationStatus.serviceDisabled;
+        notifyListeners();
+        return _locationStatus;
+      }
+
+      var permission = await locationService.checkPermission();
+      if (permission == LocationPermissionState.denied) {
+        permission = await locationService.requestPermission();
+      }
+      if (permission == LocationPermissionState.deniedForever) {
+        _locationStatus = LocationStatus.permissionDeniedForever;
+        notifyListeners();
+        return _locationStatus;
+      }
+      if (permission != LocationPermissionState.granted) {
+        _locationStatus = LocationStatus.permissionDenied;
+        notifyListeners();
+        return _locationStatus;
+      }
+
+      final position = await locationService.getCurrentPosition();
+      _currentLocation = position;
+      _locationStatus = LocationStatus.available;
+      notifyListeners();
+      return _locationStatus;
+    } catch (_) {
+      _locationStatus = LocationStatus.error;
+      notifyListeners();
+      return _locationStatus;
+    }
   }
 
-  void clearHistory() {
-    data.history.clear();
-    _notify();
-    _schedulePersist();
+  void clearLocation() {
+    _currentLocation = null;
+    _locationStatus = LocationStatus.idle;
+    notifyListeners();
   }
 
-  String _newId(String prefix) =>
-      '${prefix}_${DateTime.now().microsecondsSinceEpoch}_${(data.cities.length + data.offers.length + data.history.length)}';
+  Future<bool> openAppSettings() => locationService.openAppSettings();
 
-  @override
-  void dispose() {
-    _disposed = true;
-    _persistTimer?.cancel();
-    _authSub?.cancel();
-    super.dispose();
+  Future<bool> callNumber(String number) async {
+    final cleaned = number.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (cleaned.isEmpty) return false;
+    return launchService.launch(Uri(scheme: 'tel', path: cleaned));
+  }
+
+  Future<bool> openMapFor(SafePlace place) async {
+    if (!place.hasCoordinates) return false;
+    final lat = place.latitude!;
+    final lng = place.longitude!;
+    final label = Uri.encodeComponent(place.name);
+    final geoUri = Uri.parse('geo:$lat,$lng?q=$lat,$lng($label)');
+    var launched = await launchService.launch(geoUri);
+    if (launched) return true;
+    final webUri = Uri.parse(
+      'https://www.google.com/maps/search/?api=1&query=$lat,$lng',
+    );
+    launched = await launchService.launch(webUri);
+    return launched;
   }
 }
 
@@ -393,15 +350,9 @@ class AppControllerScope extends InheritedNotifier<AppController> {
   }) : super(notifier: controller);
 
   static AppController of(BuildContext context) {
-    final scope =
-        context.dependOnInheritedWidgetOfExactType<AppControllerScope>();
-    assert(scope != null, 'AppControllerScope not found in context');
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<AppControllerScope>();
+    assert(scope != null, 'AppControllerScope not found in widget tree');
     return scope!.notifier!;
-  }
-
-  static AppController? maybeOf(BuildContext context) {
-    return context
-        .dependOnInheritedWidgetOfExactType<AppControllerScope>()
-        ?.notifier;
   }
 }

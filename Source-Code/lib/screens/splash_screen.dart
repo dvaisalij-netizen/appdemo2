@@ -1,10 +1,7 @@
-import 'dart:async';
+import 'package:material_ui/material_ui.dart';
 
-import 'package:flutter/material.dart';
-
-import '../l10n/app_strings.dart';
 import '../theme/app_theme.dart';
-import '../widgets/common_widgets.dart';
+import '../widgets/safe_mate_logo.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key, required this.onFinished});
@@ -15,20 +12,40 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
-  Timer? _timer;
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _scale;
+  late final Animation<double> _fade;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 1700), () {
-      if (mounted) widget.onFinished();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1700),
+    );
+    _scale = Tween<double>(begin: 0.72, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.0, 0.7, curve: Curves.easeOutBack),
+      ),
+    );
+    _fade = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 0.55, curve: Curves.easeOut),
+    );
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        widget.onFinished();
+      }
     });
+    _controller.forward();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _controller.dispose();
     super.dispose();
   }
 
@@ -37,72 +54,72 @@ class _SplashScreenState extends State<SplashScreen> {
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(gradient: AppColors.brandGradient),
-        child: SafeArea(
-          child: Stack(
-            children: [
-              Positioned(
-                top: -80,
-                right: -70,
-                child: _glowCircle(240, Colors.white.withValues(alpha: 0.08)),
+        child: Stack(
+          children: [
+            Positioned(
+              top: -90,
+              right: -70,
+              child: _glowCircle(230, Colors.white.withValues(alpha: 0.07)),
+            ),
+            Positioned(
+              bottom: -110,
+              left: -80,
+              child: _glowCircle(
+                280,
+                AppColors.softPink.withValues(alpha: 0.18),
               ),
-              Positioned(
-                bottom: -100,
-                left: -80,
-                child: _glowCircle(280, Colors.white.withValues(alpha: 0.07)),
-              ),
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 32),
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: 1),
-                    duration: const Duration(milliseconds: 800),
-                    curve: Curves.easeOutCubic,
-                    builder: (context, value, child) => Opacity(
-                      opacity: value,
-                      child: Transform.translate(
-                        offset: Offset(0, (1 - value) * 24),
-                        child: child,
-                      ),
-                    ),
+            ),
+            SafeArea(
+              child: Center(
+                child: FadeTransition(
+                  opacity: _fade,
+                  child: ScaleTransition(
+                    scale: _scale,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(30),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.18),
-                                blurRadius: 30,
-                                offset: const Offset(0, 14),
-                              ),
-                            ],
-                          ),
-                          child: const CostFlowLogo(
-                            size: 92,
-                            showShadow: false,
-                          ),
-                        ),
+                        const SafeMateLogo(size: 108),
                         const SizedBox(height: 26),
                         const Text(
-                          'CostFlow',
+                          'SafeMate',
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: 38,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.6,
+                            fontSize: 34,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.8,
                           ),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                         Text(
-                          context.tr('tagline'),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
+                          'Your safety companion',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.82),
+                            fontSize: 15,
                             fontWeight: FontWeight.w500,
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                        const SizedBox(height: 42),
+                        SizedBox(
+                          width: 170,
+                          child: AnimatedBuilder(
+                            animation: _controller,
+                            builder: (context, _) {
+                              return ClipRRect(
+                                borderRadius: BorderRadius.circular(99),
+                                child: LinearProgressIndicator(
+                                  value: _controller.value,
+                                  minHeight: 4,
+                                  backgroundColor: Colors.white.withValues(
+                                    alpha: 0.18,
+                                  ),
+                                  valueColor:
+                                      const AlwaysStoppedAnimation<Color>(
+                                        AppColors.softPink,
+                                      ),
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ],
@@ -110,33 +127,8 @@ class _SplashScreenState extends State<SplashScreen> {
                   ),
                 ),
               ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 28,
-                child: Column(
-                  children: [
-                    const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      context.tr('sampleDataNote'),
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        fontSize: 11.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

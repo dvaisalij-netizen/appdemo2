@@ -1,31 +1,27 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'l10n/app_strings.dart';
-import 'screens/auth_screen.dart';
+import 'data/repository_factory.dart';
 import 'screens/home_shell.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/splash_screen.dart';
-import 'services/backend.dart';
+import 'services/launch_service.dart';
+import 'services/location_service.dart';
 import 'state/app_controller.dart';
 import 'theme/app_theme.dart';
-import 'widgets/common_widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final prefs = await SharedPreferences.getInstance();
-  final firebaseReady = await tryInitializeFirebase();
   final controller = AppController(
-    prefs: prefs,
-    firebaseReady: firebaseReady,
+    repository: createPlaceRepository(),
+    locationService: GeolocatorLocationService(),
+    launchService: UrlLaunchService(),
   );
   await controller.initialize();
-  runApp(CostFlowApp(controller: controller));
+  runApp(SafeMateApp(controller: controller));
 }
 
-class CostFlowApp extends StatefulWidget {
-  const CostFlowApp({
+class SafeMateApp extends StatefulWidget {
+  const SafeMateApp({
     super.key,
     required this.controller,
     this.skipSplash = false,
@@ -35,10 +31,10 @@ class CostFlowApp extends StatefulWidget {
   final bool skipSplash;
 
   @override
-  State<CostFlowApp> createState() => _CostFlowAppState();
+  State<SafeMateApp> createState() => _SafeMateAppState();
 }
 
-class _CostFlowAppState extends State<CostFlowApp> {
+class _SafeMateAppState extends State<SafeMateApp> {
   late bool _splashDone;
 
   @override
@@ -56,26 +52,19 @@ class _CostFlowAppState extends State<CostFlowApp> {
         listenable: controller,
         builder: (context, _) {
           return MaterialApp(
-            title: 'CostFlow',
+            title: 'SafeMate',
             debugShowCheckedModeBanner: false,
             theme: AppTheme.light(),
             darkTheme: AppTheme.dark(),
             themeMode: controller.themeMode,
-            locale: Locale(controller.languageCode),
-            supportedLocales: const [Locale('en'), Locale('ta')],
-            localizationsDelegates: const [
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            home: _buildHome(context, controller),
+            home: _buildHome(controller),
           );
         },
       ),
     );
   }
 
-  Widget _buildHome(BuildContext context, AppController controller) {
+  Widget _buildHome(AppController controller) {
     if (!_splashDone) {
       return SplashScreen(
         onFinished: () {
@@ -83,44 +72,57 @@ class _CostFlowAppState extends State<CostFlowApp> {
         },
       );
     }
-    if (controller.initializing) {
-      return _LoadingScreen(label: context.tr('loading'));
-    }
-    if (controller.loadingAccount) {
-      return _LoadingScreen(label: context.tr('loading'));
+    if (controller.initialError != null && !controller.initialized) {
+      return _StartupErrorScreen(controller: controller);
     }
     if (!controller.onboardingDone) {
       return const OnboardingScreen();
-    }
-    if (!controller.isSignedIn) {
-      return const AuthScreen();
     }
     return const HomeShell();
   }
 }
 
-class _LoadingScreen extends StatelessWidget {
-  const _LoadingScreen({required this.label});
+class _StartupErrorScreen extends StatelessWidget {
+  const _StartupErrorScreen({required this.controller});
 
-  final String label;
+  final AppController controller;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
       body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const CostFlowLogo(size: 72),
-            const SizedBox(height: 20),
-            const SizedBox(
-              width: 26,
-              height: 26,
-              child: CircularProgressIndicator(strokeWidth: 2.6),
-            ),
-            const SizedBox(height: 12),
-            Text(label, style: Theme.of(context).textTheme.bodyMedium),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.error_outline_rounded,
+                size: 64,
+                color: AppColors.danger,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'SafeMate could not start',
+                style: theme.textTheme.titleLarge,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                controller.initialError ??
+                    'Something went wrong while opening local storage.',
+                style: theme.textTheme.bodyMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: controller.initialize,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Try again'),
+              ),
+            ],
+          ),
         ),
       ),
     );

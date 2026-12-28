@@ -5,9 +5,9 @@ plugins {
 }
 
 android {
-    namespace = "com.costflow.app"
+    namespace = "com.safemate.app"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = "27.1.12297006"
+    ndkVersion = "28.2.13676358"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -15,23 +15,17 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.costflow.app"
-        // Firebase Auth and Cloud Firestore require Android API level 23+.
-        minSdk = maxOf(flutter.minSdkVersion, 23)
+        applicationId = "com.safemate.app"
+        minSdk = maxOf(flutter.minSdkVersion, 21)
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // Signing with the debug keys keeps the release APK directly installable for testing.
+            // Configure a production keystore before publishing to a store.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -46,4 +40,3 @@ kotlin {
 flutter {
     source = "../.."
 }
-

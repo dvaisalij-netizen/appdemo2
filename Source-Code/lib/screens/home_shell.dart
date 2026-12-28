@@ -1,10 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../l10n/app_strings.dart';
-import 'cities_screen.dart';
-import 'compare_screen.dart';
-import 'dashboard_screen.dart';
+import 'explore_screen.dart';
+import 'home_screen.dart';
 import 'profile_screen.dart';
+import 'saved_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -16,8 +15,8 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
-  void _selectTab(int index) {
-    if (index < 0 || index > 3) return;
+  void _goToTab(int index) {
+    if (index < 0 || index >= 4) return;
     setState(() => _index = index);
   }
 
@@ -29,36 +28,36 @@ class _HomeShellState extends State<HomeShell> {
         child: IndexedStack(
           index: _index,
           children: [
-            DashboardScreen(onSelectTab: _selectTab),
-            const CitiesScreen(),
-            CompareScreen(onGoToCities: () => _selectTab(1)),
+            HomeScreen(onNavigateTab: _goToTab),
+            const ExploreScreen(),
+            const SavedScreen(),
             const ProfileScreen(),
           ],
         ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: _selectTab,
-        destinations: [
+        onDestinationSelected: _goToTab,
+        destinations: const [
           NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home_rounded),
-            label: context.tr('navHome'),
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Home',
           ),
           NavigationDestination(
-            icon: const Icon(Icons.location_city_outlined),
-            selectedIcon: const Icon(Icons.location_city_rounded),
-            label: context.tr('navCities'),
+            icon: Icon(Icons.explore_outlined),
+            selectedIcon: Icon(Icons.explore_rounded),
+            label: 'Explore',
           ),
           NavigationDestination(
-            icon: const Icon(Icons.compare_arrows_outlined),
-            selectedIcon: const Icon(Icons.compare_arrows_rounded),
-            label: context.tr('navCompare'),
+            icon: Icon(Icons.bookmark_border_rounded),
+            selectedIcon: Icon(Icons.bookmark_rounded),
+            label: 'Saved Places',
           ),
           NavigationDestination(
-            icon: const Icon(Icons.person_outline_rounded),
-            selectedIcon: const Icon(Icons.person_rounded),
-            label: context.tr('navProfile'),
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: 'Profile',
           ),
         ],
       ),
