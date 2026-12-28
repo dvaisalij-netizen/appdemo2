@@ -4,6 +4,7 @@ import '../models/place.dart';
 import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/location_actions.dart';
 import '../widgets/place_actions.dart';
 import '../widgets/place_card.dart';
 import 'place_details_screen.dart';
@@ -19,6 +20,7 @@ class ExploreScreen extends StatefulWidget {
 class _ExploreScreenState extends State<ExploreScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
+  bool _sortByDistance = true;
 
   @override
   void dispose() {
@@ -60,6 +62,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final places = controller.filteredPlaces(
       queryOverride: controller.searchQuery,
       category: controller.categoryFilter,
+      sortByDistance: _sortByDistance && controller.currentLocation != null,
     );
     final hasFilters =
         controller.searchQuery.isNotEmpty || controller.categoryFilter != null;
@@ -128,6 +131,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ],
             ),
           ),
+          const SizedBox(height: 14),
+          _LocationCard(
+            controller: controller,
+            sortByDistance: _sortByDistance,
+            onToggleSort: (value) => setState(() => _sortByDistance = value),
+          ),
           const SizedBox(height: 18),
           Row(
             children: [
@@ -154,8 +163,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             EmptyState(
               icon: Icons.travel_explore_rounded,
               title: 'No places yet',
-              message:
-                  'Your storage is empty. Add a police booth, help desk or well-lit public place manually to start building your safety list.',
+              message: 'Your storage is empty. Add a police booth, help desk or well-lit public place manually to start building your safety list.',
               actionLabel: 'Add first place',
               onAction: () => _openForm(),
             )
@@ -214,6 +222,92 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 ),
               ),
         ],
+      ),
+    );
+  }
+}
+
+class _LocationCard extends StatelessWidget {
+  const _LocationCard({
+    required this.controller,
+    required this.sortByDistance,
+    required this.onToggleSort,
+  });
+
+  final AppController controller;
+  final bool sortByDistance;
+  final ValueChanged<bool> onToggleSort;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final available = controller.currentLocation != null;
+    final requesting = controller.locationStatus == LocationStatus.requesting;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: AppColors.purple.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: const Icon(
+                Icons.my_location_rounded,
+                color: AppColors.purple,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    available ? 'Location enabled' : 'Optional location',
+                    style: theme.textTheme.titleMedium?.copyWith(fontSize: 14),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    available
+                        ? 'Distances are calculated on this device.'
+                        : 'Allow GPS to sort your places by nearest.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  if (available) ...[
+                    const SizedBox(height: 8),
+                    FilterChip(
+                      label: const Text('Nearest first'),
+                      selected: sortByDistance,
+                      onSelected: onToggleSort,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (requesting)
+              const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              )
+            else if (available)
+              IconButton(
+                tooltip: 'Clear location',
+                onPressed: controller.clearLocation,
+                icon: const Icon(Icons.location_off_outlined),
+              )
+            else
+              TextButton(
+                key: const Key('explore-use-location'),
+                onPressed: () =>
+                    requestLocationWithExplanation(context, controller),
+                child: const Text('Use location'),
+              ),
+          ],
+        ),
       ),
     );
   }

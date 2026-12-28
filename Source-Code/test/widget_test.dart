@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:safemate/main.dart';
 import 'package:safemate/models/place.dart';
+import 'package:safemate/services/location_service.dart';
 import 'package:safemate/state/app_controller.dart';
 
 import 'test_helpers.dart';
@@ -265,6 +266,9 @@ void main() {
     expect(controller.places.single.notes, 'Useful at night');
     expect(find.text('Useful at night'), findsOneWidget);
 
+    await tapVisible(tester, find.byKey(const Key('details-open-map')));
+    expect(launchService.launched.any((uri) => uri.scheme == 'geo'), isTrue);
+
     await tapVisible(tester, find.byKey(const Key('details-edit-place')));
     await tester.enterText(
       find.byKey(const Key('place-name-field')),
@@ -444,6 +448,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.places, hasLength(1));
     expect(find.text('No saved places yet'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('optional location explanation enables nearest sorting', (
+    tester,
+  ) async {
+    configureView(tester);
+    await prepare();
+    locationService
+      ..permission = LocationPermissionState.denied
+      ..requestResult = LocationPermissionState.granted
+      ..position = const GeoPoint(latitude: 12.9716, longitude: 77.5946);
+    await controller.addPlace(
+      makePlace(
+        name: 'Far Booth',
+        latitude: 13.0,
+        longitude: 77.6,
+        updatedAt: 100,
+      ),
+    );
+    await controller.addPlace(
+      makePlace(
+        name: 'Near Booth',
+        latitude: 12.9720,
+        longitude: 77.5946,
+        updatedAt: 50,
+      ),
+    );
+    await pumpApp(tester);
+
+    await tester.tap(navLabel('Explore'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('explore-use-location')));
+    await tester.pumpAndSettle();
+    expect(find.text('Use your location?'), findsOneWidget);
+    expect(
+      find.textContaining('stays on this device and is never uploaded'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(locationService.requestCalls, 1);
+    expect(controller.currentLocation, isNotNull);
+    expect(find.text('Location enabled'), findsOneWidget);
+    expect(find.text('Nearest first'), findsOneWidget);
+
+    final nearY = tester.getTopLeft(find.text('Near Booth')).dy;
+    final farY = tester.getTopLeft(find.text('Far Booth')).dy;
+    expect(nearY, lessThan(farY));
     expect(tester.takeException(), isNull);
   });
 }

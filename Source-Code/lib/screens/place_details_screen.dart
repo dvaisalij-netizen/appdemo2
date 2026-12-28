@@ -70,6 +70,22 @@ class PlaceDetailsScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _openMap(
+    BuildContext context,
+    AppController controller,
+    SafePlace place,
+  ) async {
+    final ok = await controller.openMapFor(place);
+    if (!context.mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No map app could be opened for these coordinates.'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = AppControllerScope.of(context);
@@ -251,6 +267,40 @@ class PlaceDetailsScreen extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 14),
+          if (place.hasCoordinates)
+            PrimaryGradientButton(
+              key: const Key('details-open-map'),
+              label: 'Navigate with map',
+              icon: Icons.navigation_rounded,
+              onPressed: () => _openMap(context, controller, place),
+              gradient: const LinearGradient(
+                colors: [AppColors.navy, AppColors.purple],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+              ),
+            )
+          else
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.map_outlined,
+                      color: theme.textTheme.bodySmall?.color,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Add coordinates by editing this place to enable map navigation and distance sorting.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           const SizedBox(height: 20),
           SectionHeader(
             title: 'Personal note',
